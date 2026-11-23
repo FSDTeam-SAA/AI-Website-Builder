@@ -6,10 +6,10 @@
     "node": ">=20 <25"
   },
   "scripts": {
-    "dev": "npm run dev:web",
-    "dev:web": "next dev --turbopack",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node init && npm run dev:web",
+    "dev:web": "node init && next dev --turbopack",
+    "build": "node init && next build",
+    "start": "node init && next start",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test:website-builder": "playwright test"
@@ -25,6 +25,11 @@
     "react-dom": "^19.0.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.3.1"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.33"
+    }
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
