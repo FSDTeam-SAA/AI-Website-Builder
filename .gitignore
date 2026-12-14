@@ -48,7 +48,10 @@ next-env.d.ts
 
 # local inngest dev-server state (SQLite; contains past event payloads)
 /.inngest
-config.bat
 
 # Disposable browser test build cache
 /.next-browser-tests/
+
+# env files (secrets) - restored after malware removed the rule
+!.env.example
+config.bat
