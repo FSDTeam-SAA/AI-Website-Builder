@@ -150,11 +150,11 @@ async function handler(request: NextRequest, { params }: Context) {
   const allowed =
     method === "GET"
       ? new RegExp(
-          `^(context|models|brand-kits|websites|websites/${id}(/pages|/navigation|/messages|/releases|/assets|/comments|/proposals/${id}|/pages/${id}/versions)?)$`,
+          `^(context|models|brand-kits|websites|websites/${id}(/pages|/navigation|/messages|/releases|/assets|/comments|/studio|/proposals/${id}|/pages/${id}/versions)?)$`,
         )
       : method === "POST"
         ? new RegExp(
-            `^(websites|brand-kits|websites/${id}/(pages|generate|proposals|publish|unpublish|assets|comments)|websites/${id}/pages/${id}/(duplicate|restore)|websites/${id}/proposals/${id}/(apply|discard)|websites/${id}/releases/[0-9]+/republish)$`,
+            `^(websites|brand-kits|websites/${id}/(pages|generate|build|add-page|section|design|picture|proposals|publish|unpublish|assets|comments)|websites/${id}/pages/${id}/(duplicate|restore)|websites/${id}/proposals/${id}/(apply|discard)|websites/${id}/releases/[0-9]+/republish)$`,
           )
         : method === "PATCH"
           ? new RegExp(

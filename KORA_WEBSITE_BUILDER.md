@@ -21,7 +21,19 @@ The `/api/kora/*` route is a thin allowlisted proxy, with an HttpOnly session co
 
 AI generation defaults to OpenAI on the backend. Configure `OPENAI_API_KEY`, `WEB_BUILDER_PROVIDER` and `WEB_BUILDER_MODEL` in `backendKoraAi` only; its `website-builder.env.example` documents optional providers. Uploads require the backend's Cloudinary configuration. Live provider calls require separate operational verification.
 
-## Editor interactions
+## Simple builder (default)
+
+Opening a website shows `src/modules/website-builder/studio/`. Owners never see models, code or CSS.
+
+- New site: four steps (business, style, pages, photos), then `POST /websites/:id/build` creates every page at once.
+- Sidebar: Kora (chat, voice, pictures, screenshots), Add (ready sections), Pages, Design (theme and logo), Photos (upload or create).
+- Click a part to move, copy, remove or ask Kora about only that part; double-click text to type. Changes save themselves and share one undo history with Kora's edits.
+- Text in `[square brackets]` is a gap for the owner. The builder lists gaps and warns before publishing.
+- The previous detailed editor is under More > Advanced editor.
+
+The backend owns the design in `utils/websiteKit.js`: themes, sections and page layouts. The model returns only a plan (section types and words). Prices, services, contact details and hours come from business records (`utils/websiteBusiness.js`); reviews and team members are always placeholders. If the AI provider is unavailable, build and add-page still create starter pages. Pictures use `WEB_BUILDER_IMAGE_MODEL` (default `gpt-image-2.6-flare`) with `OPENAI_API_KEY`. Voice uses the browser's speech recognition, which may send audio to the browser vendor.
+
+## Editor interactions (advanced editor)
 
 Double-click or right-click an element to inspect it. Typography controls load computed styles and change only edited fields: font size/presets, family/weight, line height, letter spacing, alignment and color. Appearance controls include background, corners and padding. Links use validated protocols; images support descriptions. Select inner text to edit containers with nested markup safely.
 

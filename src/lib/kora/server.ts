@@ -59,7 +59,7 @@ export async function backendRequest<T = unknown>(
             ? body
             : JSON.stringify(body),
       signal: AbortSignal.timeout(
-        path.endsWith("/generate") || path.endsWith("/proposals")
+        /\/(generate|proposals|build|add-page|picture)$/.test(path)
           ? 120000
           : 15000,
       ),

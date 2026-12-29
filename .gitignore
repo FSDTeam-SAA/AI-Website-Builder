@@ -52,10 +52,6 @@ next-env.d.ts
 # Disposable browser test build cache
 /.next-browser-tests/
 
-# env files (secrets) - restored after malware removed the rule
-!.env.example
-config.bat
-
 # local env files (secrets)
 .env
 .env.*

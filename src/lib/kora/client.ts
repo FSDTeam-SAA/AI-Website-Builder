@@ -75,6 +75,17 @@ export type WebsiteComment = {
   authorName: string;
   createdAt: string;
 };
+export type StudioContact = { phone: string; email: string; address: string };
+export type StudioDesign = { theme: string; language: string; logo: string };
+export type StudioTheme = { id: string; label: string; hint: string; bg: string; surface: string; text: string; accent: string; heading: string; radius: number };
+export type StudioInfo = {
+  business: { name: string; industry: string; about: string; contact: StudioContact; services: string[]; hasHours: boolean };
+  design: StudioDesign;
+  themes: StudioTheme[];
+  sections: { id: string; label: string; hint: string }[];
+  pages: { id: string; label: string; required: boolean }[];
+  languages: { id: string; label: string }[];
+};
 export type BuilderContext = {
   organization: { id: string; name: string };
   actor: { id: string; name: string };

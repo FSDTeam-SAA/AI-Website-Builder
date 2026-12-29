@@ -369,7 +369,7 @@ export function WebsiteReleaseTools(props: Props) {
                     <span>
                       <strong>
                         Version {release.version}
-                        {release.version === releases.publishedVersion
+                        {props.site.status === "published" && release.version === releases.publishedVersion
                           ? " · Live"
                           : ""}
                       </strong>
@@ -378,7 +378,7 @@ export function WebsiteReleaseTools(props: Props) {
                         {new Date(release.createdAt).toLocaleString()}
                       </small>
                     </span>
-                    {release.version !== releases.publishedVersion && (
+                    {(props.site.status !== "published" || release.version !== releases.publishedVersion) && (
                       <button
                         disabled={props.busy || !props.canWrite}
                         onClick={() => {

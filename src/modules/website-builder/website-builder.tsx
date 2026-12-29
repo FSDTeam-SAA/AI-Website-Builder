@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -42,6 +42,7 @@ import { WebsiteReleaseTools } from "./website-release-tools";
 import { WebsiteMedia, WebsiteSettings } from "./website-media-settings";
 import { WebsiteBoard } from "./website-board";
 import { WebsiteBrand } from "./website-brand";
+import { WebsiteStudio, type StudioMenu } from "./studio/website-studio";
 import { WebsiteAIActivity, type AIActivity } from "./website-ai-activity";
 
 export function WebsiteBuilder() {
@@ -68,6 +69,8 @@ export function WebsiteBuilder() {
   const [showPages, setShowPages] = useState(false);
   const [showOverview, setShowOverview] = useState(false);
   const [showBoard, setShowBoard] = useState(false);
+  // The simple builder is what owners see; the detailed editor stays available from its menu.
+  const [advanced, setAdvanced] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [undo, setUndo] = useState<{ html: string; css: string }[]>([]);
@@ -262,7 +265,7 @@ export function WebsiteBuilder() {
   }
   async function openSite(
     next: Website,
-    mode: "overview" | "editor" = "overview",
+    mode: "overview" | "editor" = "editor",
   ) {
     if (!mayLeave()) return;
     setBusy("Opening website");
@@ -278,7 +281,12 @@ export function WebsiteBuilder() {
       setShowPages(false);
       setShowOverview(mode === "overview");
       setPages(nextPages);
-      selectPage(nextPages[0] || null);
+      // Reloading keeps the page that was open.
+      selectPage(
+        nextPages.find((item) => item._id === page?._id) ||
+          nextPages[0] ||
+          null,
+      );
     } catch (cause) {
       fail(cause);
     } finally {
@@ -319,6 +327,7 @@ export function WebsiteBuilder() {
       setSites((current) => [created, ...current]);
       setSite(created);
       setAiActivity(null);
+      setAdvanced(false);
       setShowAllWebsites(false);
       setShowOverview(false);
       setShowPages(false);
@@ -392,6 +401,56 @@ export function WebsiteBuilder() {
       setBusy("");
     }
   }
+  // Saves in the background while the owner keeps working. Calls share one request, so revisions never race.
+  const saving = useRef<Promise<WebsitePage | null> | null>(null);
+  const latest = useRef({ page, html, css });
+  latest.current = { page, html, css };
+  async function autosave(): Promise<WebsitePage | null> {
+    if (saving.current) {
+      const earlier = await saving.current;
+      if (!earlier) return null;
+      // Let React show the new revision before reading it.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    const { page, html, css } = latest.current;
+    if (!site || !page) return null;
+    if (html === page.html && css === page.css) return page;
+    const sent = { html, css };
+    const request = koraRequest<WebsitePage>(
+      `websites/${site._id}/pages/${page._id}`,
+      "PATCH",
+      { ...sent, expectedVersion: page.__v },
+    )
+      .then((saved) => {
+        setPages((current) =>
+          current.map((item) => (item._id === saved._id ? saved : item)),
+        );
+        // Keep the text on screen as it is; reloading the preview would interrupt the owner.
+        setPage((current) =>
+          current?._id === saved._id ? { ...saved, ...sent } : current,
+        );
+        return saved;
+      })
+      .catch((cause) => {
+        fail(cause);
+        return null;
+      })
+      .finally(() => {
+        saving.current = null;
+      });
+    saving.current = request;
+    return request;
+  }
+  function studioMenu(item: StudioMenu) {
+    if (item === "signout") void signOut();
+    else if (item === "history") setReleaseTool("history");
+    else if (item === "releases") setReleaseTool("releases");
+    else if (item === "download") void downloadWebsite();
+    else if (item === "advanced") {
+      setView("canvas");
+      setAdvanced(true);
+    } else navigate(item);
+  }
   async function signOut() {
     if (!mayLeave()) return;
     setBusy("Signing out");
@@ -457,6 +516,7 @@ export function WebsiteBuilder() {
     setShowPages(false);
     setShowOverview(false);
     setView(section === "code" ? "code" : "canvas");
+    setAdvanced(section === "code");
   }
 
   function editorShortcut(action: "save" | "undo" | "redo") {
@@ -518,9 +578,18 @@ export function WebsiteBuilder() {
     );
   }
 
+  const studio =
+    !!context &&
+    !!site &&
+    !showAllWebsites &&
+    !showOverview &&
+    !showPages &&
+    !showBoard &&
+    !advanced;
+
   return (
     <main className="kw-app">
-      {context ? (
+      {studio ? null : context ? (
         <WebsiteSidebar
           organization={context.organization.name}
           sites={sites}
@@ -560,8 +629,10 @@ export function WebsiteBuilder() {
           </Link>
         </aside>
       )}
-      <section className={`kw-workspace ${context ? "has-sidebar" : ""}`}>
-        <header className="kw-header">
+      <section
+        className={`kw-workspace ${context && !studio ? "has-sidebar" : ""}`}
+      >
+        {!studio && <header className="kw-header">
           <div>
             <p className="kw-eyebrow">NOVYA / WEBSITE</p>
             <h1>
@@ -642,8 +713,8 @@ export function WebsiteBuilder() {
               </>
             )}
           </div>
-        </header>
-        {error && (
+        </header>}
+        {!studio && error && (
           <div className="kw-error" role="alert">
             <span>{error}</span>
             <button onClick={() => setError("")} aria-label="Dismiss error">
@@ -651,7 +722,7 @@ export function WebsiteBuilder() {
             </button>
           </div>
         )}
-        {notice && (
+        {!studio && notice && (
           <div className="kw-notice" role="status">
             {notice}
           </div>
@@ -743,7 +814,10 @@ export function WebsiteBuilder() {
                   className="kw-site-card"
                   key={item._id}
                   disabled={!!busy}
-                  onClick={() => openSite(item)}
+                  onClick={() => {
+                    setAdvanced(false);
+                    void openSite(item);
+                  }}
                 >
                   <Globe size={25} />
                   <strong>{item.name}</strong>
@@ -758,6 +832,56 @@ export function WebsiteBuilder() {
               </p>
             )}
           </section>
+        ) : studio ? (
+          <WebsiteStudio
+            key={site._id}
+            site={site}
+            pages={pages}
+            page={page}
+            html={html}
+            css={css}
+            busy={busy}
+            dirty={dirty}
+            canWrite={canWrite}
+            canUndo={!!undo.length}
+            canRedo={!!redo.length}
+            error={error}
+            onChange={changeSource}
+            onUndo={undoSource}
+            onRedo={redoSource}
+            onSave={autosave}
+            onPage={selectPage}
+            onApplied={(updated) => {
+              // Kora's change joins the same undo history as the owner's own edits.
+              setUndo((current) => [...current, { html, css }].slice(-30));
+              setRedo([]);
+              setPages((current) =>
+                current.map((item) =>
+                  item._id === updated._id ? updated : item,
+                ),
+              );
+              setPage(updated);
+              setHtml(updated.html);
+              setCss(updated.css);
+            }}
+            onPages={(next, open) => {
+              setPages(next);
+              selectPage(
+                open ||
+                  next.find((item) => item._id === page?._id) ||
+                  next[0] ||
+                  null,
+              );
+            }}
+            onBusy={(label) => {
+              if (label) setError("");
+              setBusy(label);
+            }}
+            onError={fail}
+            onDismissError={() => setError("")}
+            onPublished={refreshWebsite}
+            onMenu={studioMenu}
+          />
         ) : showBoard ? (
           <WebsiteBoard
             modelId={modelId}
@@ -806,6 +930,17 @@ export function WebsiteBuilder() {
         ) : (
           <>
             <div className="kw-toolbar">
+              <button
+                disabled={!!busy}
+                onClick={() => {
+                  if (!mayLeave()) return;
+                  selectPage(page);
+                  setAdvanced(false);
+                }}
+              >
+                <Sparkles size={14} />
+                Simple editor
+              </button>
               <button
                 disabled={!!busy}
                 onClick={() => {
@@ -1070,7 +1205,8 @@ export function WebsiteBuilder() {
                 img.src = url;
                 img.alt = alt;
                 img.className = "kora-inserted-image";
-                doc.body.appendChild(img);
+                // Inside main, so it stays above the footer and can be reordered in Sections.
+                (doc.querySelector("main") || doc.body).appendChild(img);
                 changeSource(
                   doc.body.innerHTML,
                   css +
